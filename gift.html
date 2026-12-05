@@ -1,0 +1,1145 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>A Flower for Donia</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Jost:wght@300;400&family=Pinyon+Script&display=swap">
+<style>
+/* Layout: a fixed WebGL stage behind a tall scroll track; HUD and finale float above it. */
+:root {
+  --bg: #05030b;
+  --ink: #f6ebf0;
+  --muted: #a995ae;
+  --rose: #ec6a9c;
+  --gold: #f4d29a;
+  --violet: #a283f5;
+  --font-display: "Cormorant Garamond", "Cormorant", Georgia, "Times New Roman", serif;
+  --font-script: "Pinyon Script", "Snell Roundhand", "Apple Chancery", cursive;
+  --font-ui: "Jost", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: dark;
+}
+html { background: var(--bg); }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+#scroller { height: 780vh; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; touch-action: pan-y; cursor: grab; outline: none; }
+#gl.drag { cursor: grabbing; }
+.hud, #finale, #loader, #fallback { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* Loader */
+#loader { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; transition: opacity 1.4s ease, visibility 1.4s; text-align: center; }
+#loader.done { opacity: 0; visibility: hidden; pointer-events: none; }
+#loader .l-title { font-family: var(--font-script); font-size: clamp(2.6rem, 9vw, 4.2rem); color: var(--gold); letter-spacing: .01em; opacity: .92; }
+#loader .l-status { font-size: .72rem; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); min-height: 1.2em; }
+#loader .l-bar { width: min(240px, 60vw); height: 1px; background: rgba(255,255,255,.12); overflow: hidden; }
+#loader .l-bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--rose), var(--gold)); transition: width .5s ease; }
+
+/* HUD */
+.hud { position: fixed; z-index: 10; pointer-events: none; opacity: 0; transition: opacity 1.6s ease .3s; }
+body.ready .hud { opacity: 1; }
+#brand { top: calc(env(safe-area-inset-top, 0px) + 22px); left: 0; right: 0; display: flex; justify-content: space-between; align-items: baseline; font-size: .68rem; letter-spacing: .34em; text-transform: uppercase; color: var(--muted); }
+#brand b { font-weight: 400; color: var(--gold); }
+#caption { left: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); max-width: min(380px, 78vw); transition: opacity .9s ease; }
+#caption .c-num { font-size: .68rem; letter-spacing: .34em; text-transform: uppercase; color: var(--rose); margin-bottom: 8px; }
+#caption .c-line { font-family: var(--font-display); font-style: italic; font-size: clamp(1.25rem, 3.6vw, 1.7rem); line-height: 1.25; color: var(--ink); }
+#caption.swap { opacity: 0; }
+body.finale-on #caption { opacity: 0 !important; }
+#dots { right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+#dots button { all: unset; cursor: pointer; width: 22px; height: 22px; display: grid; place-items: center; }
+#dots button::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.28); transition: transform .5s, background .5s; }
+#dots button.on::before { background: var(--gold); transform: scale(1.8); box-shadow: 0 0 10px rgba(244,210,154,.7); }
+#dots button:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px; border-radius: 50%; }
+#hint { left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); text-align: center; font-size: .68rem; letter-spacing: .34em; text-transform: uppercase; color: var(--muted); transition: opacity .8s; }
+#hint span { display: block; width: 1px; height: 38px; margin: 12px auto 0; background: linear-gradient(var(--gold), transparent); transform-origin: top; animation: drip 2.2s ease-in-out infinite; }
+@keyframes drip { 0% { transform: scaleY(0); opacity: 0; } 40% { opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+#hint.gone { opacity: 0 !important; }
+#intro { left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 11vh); text-align: center; transition: opacity 1s; }
+#intro p { font-family: var(--font-display); font-style: italic; font-size: clamp(1.1rem, 3.4vw, 1.5rem); color: var(--ink); opacity: .85; }
+#intro.gone { opacity: 0 !important; }
+
+/* Finale: the message that closes the scene */
+#finale { position: fixed; z-index: 12; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 6vh); text-align: center; pointer-events: none; }
+#finale .eyebrow { font-size: .72rem; letter-spacing: .5em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
+#finale .msg { font-family: var(--font-display); font-style: italic; font-weight: 400; font-size: clamp(1.25rem, 3.8vw, 2.1rem); line-height: 1.35; color: var(--ink); text-wrap: balance; text-shadow: 0 0 28px rgba(160,110,255,.45); }
+#finale .name { display: inline-block; font-family: var(--font-script); font-style: normal; font-size: clamp(3.4rem, 13vw, 7.6rem); line-height: .95; padding: 0 0 0 .06em; margin-right: -.08em; vertical-align: -0.12em; color: var(--gold); background: linear-gradient(100deg, #f8d9a2 0%, #ffc3de 48%, #d3b6ff 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 18px rgba(255,170,210,.55)); }
+#finale .w, #finale .eyebrow, #finale .ch { opacity: 0; transform: translateY(14px); filter: blur(10px); transition: opacity 1.6s ease, transform 1.6s cubic-bezier(.2,.7,.2,1), filter 1.6s ease; display: inline-block; white-space: pre; }
+#finale .name .ch { transition-duration: 2s; transform: translateY(24px) scale(.92); }
+#finale.show .w, #finale.show .eyebrow, #finale.show .ch { opacity: 1; transform: none; filter: blur(0); }
+#again { all: unset; cursor: pointer; pointer-events: auto; display: inline-block; margin-top: 22px; font-size: .68rem; letter-spacing: .34em; text-transform: uppercase; color: var(--muted); opacity: 0; transition: opacity 1.6s ease 2.8s, color .3s; }
+#finale.show #again { opacity: 1; }
+#again:hover, #again:focus-visible { color: var(--gold); }
+
+/* No-WebGL fallback: the message, set quietly */
+#fallback { display: none; position: fixed; inset: 0; z-index: 60; background: radial-gradient(ellipse at 50% 40%, #2a1033 0%, var(--bg) 70%); align-items: center; justify-content: center; text-align: center; flex-direction: column; gap: 14px; }
+body.nogl #fallback { display: flex; }
+body.nogl #scroller, body.nogl #gl, body.nogl .hud, body.nogl #finale, body.nogl #loader { display: none; }
+#fallback .name { font-family: var(--font-script); font-size: clamp(4rem, 16vw, 8rem); line-height: 1; background: linear-gradient(100deg, #f8d9a2, #ffc3de 50%, #d3b6ff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+#fallback p { font-family: var(--font-display); font-style: italic; font-size: clamp(1.2rem, 4vw, 1.8rem); max-width: 28ch; }
+#fallback small { font-size: .7rem; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); max-width: 34ch; line-height: 1.8; }
+
+@media (prefers-reduced-motion: reduce) {
+  #hint span { animation: none; }
+  #finale .w, #finale .eyebrow, #finale .ch { transition-duration: .01s; filter: none; }
+}
+
+/* Sound toggle */
+#sound { all: unset; position: fixed; z-index: 40; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); cursor: pointer; font-family: var(--font-ui); font-size: .64rem; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); padding: 8px 10px; opacity: 0; transition: opacity 1.6s ease .3s, color .3s; }
+body.ready #sound { opacity: 1; }
+#sound:hover, #sound:focus-visible { color: var(--gold); }
+#sound.on { color: var(--gold); }
+@media (max-width: 600px) { #sound { bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); } }
+</style>
+
+<div id="loader" role="status" aria-live="polite">
+  <div class="l-title">for Donia</div>
+  <div class="l-bar"><i id="lbar"></i></div>
+  <div class="l-status" id="lstatus">Gathering petals</div>
+</div>
+
+<canvas id="gl" tabindex="0" aria-label="An interactive three dimensional flower. Scroll to make it bloom, drag to turn it."></canvas>
+
+<div class="hud" id="brand"><span>A gift for <b>Donia</b></span><span id="pct">00</span></div>
+<div class="hud" id="intro"><p>Something small is waiting to open.</p></div>
+<div class="hud" id="hint">Scroll to bloom<span></span></div>
+<div class="hud" id="caption"><div class="c-num" id="cnum"></div><div class="c-line" id="cline"></div></div>
+<nav class="hud" id="dots" aria-label="Stages"></nav>
+
+<section id="finale" aria-live="polite">
+  <div class="eyebrow" id="fe">Happy Birthday</div>
+  <p class="msg" id="fmsg"></p>
+  <button id="again" type="button">Bloom again</button>
+</section>
+
+<section id="fallback" aria-live="polite">
+  <div class="name">Donia</div>
+  <p>For Donia, a flower that blooms just for you.</p>
+  <small>This device cannot draw the 3D flower. Open this page in a recent browser with WebGL to watch it bloom.</small>
+</section>
+
+<button id="sound" type="button" aria-label="Toggle music">Music off</button>
+<div id="scroller"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script>
+/* GLSL for the petals, the particles, the backdrop and the final grade. */
+window.GLSL = {};
+
+/* ---------- PETAL VERTEX: every petal is one instance of a single curved grid.
+   Five target poses (bud, rose, vortex, lotus, orbit) live in instance attributes;
+   the GPU blends them, bends the grid along a curved spine, cups it, ripples the
+   rim, then applies wind, pointer and click response. ---------- */
+GLSL.petalVert = `
+precision highp float;
+attribute vec4 aP0; attribute vec4 aP1; attribute vec4 aP2; attribute vec4 aP3; attribute vec4 aP4;
+attribute vec4 aR0; attribute vec4 aR1; attribute vec4 aR2; attribute vec4 aR3; attribute vec4 aR4;
+attribute vec4 aRand;
+uniform float uTime, uStage, uWind, uBurst, uPointerAmt, uPoint, uAspect, uCup, uRipple;
+uniform vec3 uPointer;
+varying vec3 vWorld; varying vec3 vN; varying vec3 vTan;
+varying vec2 vUV; varying vec4 vRand; varying float vFall;
+const float PI = 3.14159265;
+
+float gScale, gTilt, gCurl, gRoll, gYaw, gCupAng;
+vec3 gBase;
+
+vec4 getP(int i){ if(i==0) return aP0; if(i==1) return aP1; if(i==2) return aP2; if(i==3) return aP3; return aP4; }
+vec4 getR(int i){ if(i==0) return aR0; if(i==1) return aR1; if(i==2) return aR2; if(i==3) return aR3; return aR4; }
+
+void target(int i, out vec3 p, out float sc, out vec4 r){
+  vec4 pp = getP(i); vec4 rr = getR(i);
+  p = pp.xyz; sc = pp.w; r = rr;
+  float ang = uTime * 0.04;
+  if(i==2){ float rad = length(p.xz); ang = uTime * (0.26 + 0.9/(0.7+rad)); }
+  else if(i==4){ float rad = max(length(p), 0.001); ang = uTime * clamp(0.55/rad, 0.07, 0.3); }
+  else if(i==3){ ang = uTime * 0.05; }
+  float c = cos(ang), s = sin(ang);
+  p = vec3(p.x*c - p.z*s, p.y, p.x*s + p.z*c);
+  r.x += ang;
+}
+
+float quint(float x){ return x*x*x*(x*(x*6.0-15.0)+10.0); }
+
+float widthProfile(float v){
+  float rose = (0.30 + 0.70*smoothstep(0.0,0.45,v)) * sqrt(max(1.0 - pow(v,3.2), 0.0));
+  float lot = pow(max(sin(PI*pow(v,0.78)), 0.0), 0.9);
+  return max(mix(rose, lot, uPoint), 0.035);
+}
+
+vec3 petalPoint(float u, float v){
+  float q = (u - 0.5) * 2.0;                       // -1..1 across the petal
+  float w = widthProfile(v);
+  float halfW = gScale * uAspect * 0.5 * w;
+  float a = max(gCupAng, 0.05);
+  float R = halfW / a;
+  float ang = q * a;
+  float side = R * sin(ang);
+  float inward = R * (1.0 - cos(ang));
+  float k = gCurl; if(abs(k) < 0.002) k = 0.002;
+  float phi = gTilt + k * v;
+  float rr = gScale * (cos(gTilt) - cos(phi)) / k;
+  float yy = gScale * (sin(phi) - sin(gTilt)) / k;
+  vec3 rad = vec3(cos(gYaw), 0.0, sin(gYaw));
+  vec3 tng = vec3(-sin(gYaw), 0.0, cos(gYaw));
+  vec3 nrm = rad * cos(phi) + vec3(0.0,1.0,0.0) * (-sin(phi));
+  vec3 sideAx = tng * cos(gRoll) + nrm * sin(gRoll);
+  vec3 nAx = -tng * sin(gRoll) + nrm * cos(gRoll);
+  // frilled rim, strongest toward the tip and the edges
+  float rim = sin(v * 10.0 + aRand.y * 6.2831 + uTime * 0.3) * smoothstep(0.45, 1.0, v) * pow(abs(q), 2.0);
+  float ripple = rim * 0.05 * gScale * uRipple;
+  return gBase + rad * rr + vec3(0.0,1.0,0.0) * yy + sideAx * side - nAx * inward + nAx * ripple;
+}
+
+vec3 windAt(vec3 p){
+  float t = uTime;
+  return vec3(sin(t*0.9 + p.y*1.7 + p.z*0.8) + 0.6*sin(t*2.1 + p.x*2.3),
+              0.35*sin(t*1.3 + p.x*1.1),
+              cos(t*0.7 + p.y*1.4 + p.x*0.9) + 0.5*sin(t*1.9 + p.z*2.7)) * (0.65 + 0.35*sin(t*0.37));
+}
+
+void main(){
+  float u = position.x, v = position.y;
+  float layer = min(aRand.w, 1.0);
+  float st = clamp(uStage, 0.0, 3.9999);
+  int i0 = int(floor(st)); float f = st - float(i0);
+  int i1 = i0 + 1;
+  // outer petals open first when the bud blooms, otherwise a random stagger
+  float off = (i0 == 0 ? mix(aRand.x, 1.0 - layer, 0.65) : aRand.x) * 0.42;
+  float f2 = quint(clamp((f - off) / (1.0 - 0.42), 0.0, 1.0));
+
+  vec3 pa, pb; float sa, sb; vec4 ra, rb;
+  target(i0, pa, sa, ra); target(i1, pb, sb, rb);
+  vec3 bp = mix(pa, pb, f2);
+  float arc = sin(PI * f2);
+  vec3 chord = pb - pa;
+  vec3 perp = normalize(cross(vec3(0.0,1.0,0.0), chord + vec3(0.0013, 0.0, 0.0021)));
+  bp += perp * arc * (aRand.z - 0.5) * min(length(chord), 3.0) * 0.9;
+  bp.y += arc * (aRand.y - 0.35) * 0.7;
+
+  float sc = mix(sa, sb, f2);
+  if(sc < 0.004){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float dy = mod(rb.x - ra.x + PI, 2.0*PI) - PI;
+  gYaw = ra.x + dy * f2 + arc * (aRand.z - 0.5) * 1.3;
+  gTilt = mix(ra.y, rb.y, f2);
+  gCurl = mix(ra.z, rb.z, f2);
+  gRoll = mix(ra.w, rb.w, f2);
+
+  // pointer: each petal leans away from the cursor and warms up
+  vec3 cen = bp + vec3(0.0, sc * 0.35, 0.0);
+  float d = distance(cen, uPointer);
+  float fall = exp(-d*d*0.5) * uPointerAmt;
+  gTilt += fall * (0.28 + 0.4*aRand.y);
+  gCurl += fall * 0.5 * (aRand.x - 0.3);
+  gRoll += fall * sin(uTime*4.0 + aRand.x*20.0) * 0.16;
+  // click burst and breathing
+  gTilt += uBurst * 0.5 * sin(aRand.z * 6.2831);
+  bp *= 1.0 + uBurst * 0.3 * (0.5 + aRand.y);
+  gTilt += sin(uTime*0.9 + aRand.x*6.2831) * 0.025 * (0.4 + layer);
+  sc *= 1.0 + sin(uTime*0.6 + aRand.z*6.2831) * 0.015;
+
+  gScale = sc; gBase = bp;
+  gCupAng = uCup * mix(1.25, 0.7, layer);
+
+  float e = 0.03;
+  float du = u > 0.97 ? -e : e;
+  float dv = v > 0.97 ? -e : e;
+  vec3 P = petalPoint(u, v);
+  vec3 Pu = petalPoint(u + du, v);
+  vec3 Pv = petalPoint(u, v + dv);
+  vec3 dPdu = (Pu - P) / du;
+  vec3 dPdv = (Pv - P) / dv;
+  vec3 N = normalize(cross(dPdv, dPdu) + vec3(1e-6));
+
+  vec3 wnd = windAt(P);
+  P += wnd * uWind * pow(v, 1.6) * (0.04 + 0.06*aRand.y) * (0.5 + sc);
+
+  vec4 wp = modelMatrix * vec4(P, 1.0);
+  vWorld = wp.xyz;
+  vN = normalize(mat3(modelMatrix) * N);
+  vTan = normalize(mat3(modelMatrix) * normalize(dPdu + vec3(1e-6)));
+  vUV = vec2(u, v);
+  vRand = aRand;
+  vFall = fall;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+/* ---------- PETAL FRAGMENT: soft, translucent, veined, lit by three coloured lights
+   plus a procedural reflection environment. ---------- */
+GLSL.petalFrag = `
+precision highp float;
+uniform vec3 uBase, uMid, uTip, uEdge;
+uniform float uGlow, uEdgeAmt, uTime;
+varying vec3 vWorld; varying vec3 vN; varying vec3 vTan;
+varying vec2 vUV; varying vec4 vRand; varying float vFall;
+const float PI = 3.14159265;
+
+float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float noise(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y);
+}
+vec3 envMap(vec3 R){
+  float y = R.y*0.5 + 0.5;
+  vec3 c = mix(vec3(0.010,0.006,0.020), vec3(0.10,0.045,0.14), y);
+  c += vec3(1.0,0.82,0.62) * pow(max(dot(R, normalize(vec3(0.55,0.75,0.5))),0.0), 18.0) * 2.2;
+  c += vec3(0.75,0.45,1.0) * pow(max(dot(R, normalize(vec3(-0.8,0.25,0.3))),0.0), 12.0) * 1.3;
+  c += vec3(1.0,0.40,0.65) * pow(max(dot(R, normalize(vec3(0.1,-0.4,-0.9))),0.0), 10.0) * 1.1;
+  return c;
+}
+vec3 lightOne(vec3 L, vec3 C, vec3 N, vec3 V, vec3 col, float rough, float thick, float ao){
+  float NL = dot(N, L);
+  float NV = max(dot(N, V), 0.0);
+  vec3 H = normalize(L + V);
+  float NH = max(dot(N, H), 0.0);
+  float a = rough*rough, a2 = a*a;
+  float dd = NH*NH*(a2-1.0) + 1.0;
+  float D = a2 / (PI*dd*dd);
+  float F = 0.04 + 0.96*pow(1.0 - max(dot(V,H),0.0), 5.0);
+  float spec = D * F * 0.25 * max(NL, 0.0) / max(NV, 0.15);
+  float diff = max((NL + 0.35)/1.35, 0.0);
+  float through = 0.5*clamp(dot(-N, L), 0.0, 1.0) + 0.9*pow(clamp(dot(V, -L), 0.0, 1.0), 3.0);
+  vec3 transCol = col * vec3(1.25,0.92,1.05) + vec3(0.07,0.02,0.04);
+  return (diff * col * ao + through * thick * transCol * (0.4 + 0.6*ao) + spec) * C;
+}
+
+void main(){
+  bool sepal = vRand.w > 1.5;
+  float layer = min(vRand.w, 1.0);
+  vec3 N = normalize(vN);
+  vec3 V = normalize(cameraPosition - vWorld);
+  bool inner = dot(N, V) < 0.0;
+  if(inner) N = -N;
+  float v = vUV.y;
+  float s = (vUV.x - 0.5) * 2.0;
+
+  // veins fan out from the base; fine grain runs along the length
+  float fan = s / (0.25 + 0.75*v);
+  float vein = sin(fan*34.0 + noise(vec2(fan*5.0, v*6.0 + vRand.x*10.0))*3.0);
+  float veinMask = smoothstep(0.55, 1.0, vein) * smoothstep(0.02, 0.25, v) * (1.0 - v*0.5);
+  float fine = noise(vec2(s*40.0, v*90.0 + vRand.y*40.0));
+  N = normalize(N + vTan * (vein*0.10 + (fine-0.5)*0.07));
+
+  vec3 col = mix(uBase, uMid, smoothstep(0.0, 0.5, v));
+  col = mix(col, uTip, smoothstep(0.45, 1.0, v));
+  col *= 0.86 + 0.28*vRand.x;
+  col *= 1.0 - veinMask*0.2;
+  col += uEdge * uEdgeAmt * pow(abs(s), 3.0) * smoothstep(0.35, 1.0, v);
+  if(inner) col *= vec3(1.08, 0.95, 1.0);
+  else col = mix(col, vec3(dot(col, vec3(0.33))), 0.1) * 1.04;
+  if(sepal) col = vec3(0.012, 0.045, 0.02) * (0.8 + 0.6*v);
+
+  float thick = sepal ? 1.0 : mix(0.95, 0.45, v);
+  float ao = mix(0.16, 1.0, smoothstep(0.0, 0.6, v)) * mix(0.3, 1.0, pow(layer, 0.7));
+  if(inner) ao *= 0.78;
+  ao = mix(ao, 1.0, uGlow * 0.65);
+
+  float rough = sepal ? 0.55 : 0.4;
+  vec3 L1 = normalize(vec3(0.55, 0.75, 0.5));
+  vec3 L2 = normalize(vec3(-0.8, 0.25, 0.3));
+  vec3 L3 = normalize(vec3(0.1, 0.35, -0.95));
+  vec3 c = vec3(0.0);
+  c += lightOne(L1, vec3(1.0, 0.80, 0.58) * 1.05, N, V, col, rough, thick, ao);
+  c += lightOne(L2, vec3(0.65, 0.40, 1.0) * 0.55, N, V, col, rough, thick, ao);
+  c += lightOne(L3, vec3(1.0, 0.45, 0.70) * 0.95, N, V, col, rough, thick, ao);
+
+  vec3 hemi = mix(vec3(0.012,0.007,0.022), vec3(0.07,0.03,0.09), N.y*0.5 + 0.5);
+  c += col * hemi * ao;
+  float NV = max(dot(N, V), 0.0);
+  c += col * pow(1.0 - NV, 3.0) * vec3(0.30, 0.14, 0.22) * ao;          // velvet sheen
+  vec3 R = reflect(-V, N);
+  float F = 0.04 + 0.96*pow(1.0 - NV, 5.0);
+  c += envMap(R) * F * (1.0 - rough*0.6) * mix(0.5, 1.0, ao) * 0.55;
+
+  // luminous growth in the orbital stage, plus a warm bloom under the cursor
+  float coreBoost = 1.0 + 3.0 * (1.0 - smoothstep(0.0, 0.2, layer)) * uGlow;
+  vec3 glowCol = mix(vec3(0.75,0.35,1.0), vec3(1.0,0.78,0.45), v);
+  c += uGlow * (pow(v, 2.0)*0.55 + pow(abs(s), 2.5)*0.35 + 0.15) * glowCol * coreBoost * (sepal ? 0.0 : 1.0);
+  c += vFall * 0.45 * vec3(1.0, 0.7, 0.5) * (0.3 + v);
+
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+/* ---------- PARTICLES: drifting light dust around the flower, plus golden pollen at its heart ---------- */
+GLSL.dustVert = `
+precision highp float;
+attribute vec4 aSeed;
+uniform float uTime, uSwirlT, uPx, uRMin, uRMax, uH, uAlpha, uMode, uCoreY, uCoreR, uCoreGlow, uSize;
+uniform vec3 uTint;
+varying vec3 vCol; varying float vA;
+void main(){
+  vec3 s = position;
+  vec3 p; float size; float alpha;
+  vec3 pink = vec3(1.0, 0.45, 0.75), gold = vec3(1.0, 0.80, 0.45), vio = vec3(0.62, 0.45, 1.0);
+  if(uMode < 0.5){
+    float y = (fract(aSeed.y + uTime*(0.008 + 0.02*aSeed.x)) - 0.5) * uH;
+    float r0 = uRMin + (uRMax - uRMin) * pow(s.z, 0.8);
+    float shell = sqrt(max(1.0 - pow(y/(uH*0.5), 2.0), 0.05));
+    float r = r0 * shell;
+    float a = s.x*6.2832 + uSwirlT*(0.05 + 0.16*s.y)/(0.5 + r*0.22);
+    p = vec3(cos(a)*r, y, sin(a)*r);
+    p += vec3(sin(uTime*0.5 + aSeed.w*30.0), cos(uTime*0.43 + aSeed.z*25.0), sin(uTime*0.37 + aSeed.x*21.0)) * 0.12;
+    size = mix(1.5, 4.5, aSeed.z) * uSize;
+    alpha = uAlpha * 0.7;
+    if(aSeed.w > 0.97){ size *= 4.0; alpha *= 0.22; }
+    float m = fract(aSeed.w * 7.0);
+    vCol = m < 0.45 ? pink : (m < 0.8 ? gold : vio);
+    vCol = mix(vCol, uTint, 0.35);
+  } else {
+    float a = s.y*6.2832 + uTime*(0.25 + 0.5*s.x);
+    float r = uCoreR * (0.15 + 0.85*sqrt(s.z));
+    p = vec3(cos(a)*r, uCoreY + (s.x - 0.5) * uCoreR * 0.9, sin(a)*r);
+    p += vec3(sin(uTime*1.3 + aSeed.x*40.0), cos(uTime*1.1 + aSeed.y*40.0), sin(uTime*0.9 + aSeed.z*40.0)) * 0.02;
+    size = mix(1.2, 3.2, aSeed.z) * uSize;
+    alpha = uCoreGlow;
+    vCol = mix(gold, vec3(1.0, 0.9, 0.65), aSeed.w);
+  }
+  float tw = 0.6 + 0.4*sin(uTime*(1.0 + 3.0*aSeed.x) + aSeed.y*40.0);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = size * uPx * 7.0 / max(-mv.z, 0.5);
+  vA = alpha * tw;
+}`;
+GLSL.dustFrag = `
+precision highp float;
+varying vec3 vCol; varying float vA;
+void main(){
+  float d = length(gl_PointCoord - 0.5) * 2.0;
+  float a = exp(-d*d*4.5) * (1.0 - smoothstep(0.85, 1.0, d));
+  gl_FragColor = vec4(vCol * a * vA, a * vA);
+}`;
+
+/* ---------- BACKDROP: a slow violet haze behind the flower ---------- */
+GLSL.bgVert = `
+varying vec2 vUv;
+void main(){ vUv = position.xy*0.5 + 0.5; gl_Position = vec4(position.xy, 0.9999, 1.0); }`;
+GLSL.bgFrag = `
+precision highp float;
+uniform float uTime, uAspect, uGlowY; uniform vec3 uGlowCol;
+varying vec2 vUv;
+float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x), mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x), f.y); }
+float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<4;i++){ s+=a*noise(p); p*=2.03; a*=0.5; } return s; }
+void main(){
+  vec2 q = (vUv - vec2(0.5, 0.5 + uGlowY)) * vec2(uAspect, 1.0);
+  float d = length(q);
+  float haze = fbm(q*2.4 + vec2(uTime*0.02, -uTime*0.015));
+  vec3 col = vec3(0.004, 0.002, 0.011);
+  col += uGlowCol * exp(-d*d*5.0) * (0.5 + 0.9*haze) * 0.28;
+  col += uGlowCol * 0.05 * haze * exp(-d*d*1.4);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+/* ---------- FINAL GRADE: chromatic fringe, ACES, split-toning, vignette, grain ---------- */
+GLSL.final = {
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uCA: { value: 0.0016 }, uVig: { value: 0.85 }, uExposure: { value: 1.0 }, uGrain: { value: 0.035 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    precision highp float;
+    uniform sampler2D tDiffuse; uniform float uTime, uCA, uVig, uExposure, uGrain; varying vec2 vUv;
+    vec3 aces(vec3 x){ return clamp((x*(2.51*x + 0.03))/(x*(2.43*x + 0.59) + 0.14), 0.0, 1.0); }
+    float hash(vec2 p){ p = fract(p*vec2(443.897, 441.423)); p += dot(p, p+19.19); return fract(p.x*p.y); }
+    void main(){
+      vec2 c = vUv - 0.5;
+      float r2 = dot(c, c);
+      vec2 off = c * r2 * uCA * 10.0;
+      vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
+      col = aces(col * uExposure);
+      float l = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(col, col * vec3(1.06, 0.97, 1.08) + vec3(0.012, 0.0, 0.02), 1.0 - l);   // violet shadows
+      col = mix(col, col * vec3(1.05, 1.0, 0.93), l);                                      // warm highlights
+      col *= 1.0 - uVig * smoothstep(0.18, 0.95, r2 * 2.4);
+      col = pow(col, vec3(1.0/2.2));
+      col += (hash(vUv*vec2(1920.0,1080.0) + fract(uTime)*37.0) - 0.5) * uGrain;
+      gl_FragColor = vec4(col, 1.0);
+    }`
+};
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+
+  function fallback(err) {
+    if (err) console.error(err);
+    document.body.classList.add('nogl');
+  }
+  function hasWebGL() {
+    try {
+      var c = document.createElement('canvas');
+      return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
+    } catch (e) { return false; }
+  }
+  if (!hasWebGL() || !window.THREE || !THREE.EffectComposer || !THREE.UnrealBloomPass) { fallback(); return; }
+  try { init(); } catch (e) { fallback(e); }
+
+  function init() {
+    var THREEx = THREE;
+    var isMobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
+    var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var canvas = $('gl');
+    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false });
+    var dprMax = isMobile ? 1.6 : 2;
+    var dpr = Math.min(window.devicePixelRatio || 1, dprMax);
+    var W = innerWidth, H = innerHeight;
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(W, H, false);
+    renderer.setClearColor(0x000000, 1);
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 80);
+
+    /* ---------- composer: half-float HDR target, MSAA where the GPU allows ---------- */
+    var isGL2 = renderer.capabilities.isWebGL2;
+    var rtOpts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: THREE.HalfFloatType };
+    var rt;
+    try {
+      if (isGL2 && THREE.WebGLMultisampleRenderTarget) {
+        rt = new THREE.WebGLMultisampleRenderTarget(W * dpr, H * dpr, rtOpts);
+        rt.samples = isMobile ? 2 : 4;
+      } else {
+        rt = new THREE.WebGLRenderTarget(W * dpr, H * dpr, isGL2 ? rtOpts : { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
+      }
+    } catch (e) { rt = new THREE.WebGLRenderTarget(W * dpr, H * dpr); }
+    var composer = new THREE.EffectComposer(renderer, rt);
+    composer.setPixelRatio(dpr);
+    composer.setSize(W, H);
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    var bloom = new THREE.UnrealBloomPass(new THREE.Vector2(W * dpr * 0.5, H * dpr * 0.5), 0.6, 0.7, 1.0);
+    composer.addPass(bloom);
+    var finalPass = new THREE.ShaderPass(GLSL.final);
+    composer.addPass(finalPass);
+
+    /* ---------- backdrop ---------- */
+    var bgMat = new THREE.ShaderMaterial({
+      vertexShader: GLSL.bgVert, fragmentShader: GLSL.bgFrag, depthTest: false, depthWrite: false,
+      uniforms: { uTime: { value: 0 }, uAspect: { value: W / H }, uGlowY: { value: 0 }, uGlowCol: { value: new THREE.Vector3(0.1, 0.02, 0.07) } }
+    });
+    var bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat);
+    bg.frustumCulled = false; bg.renderOrder = -10;
+    scene.add(bg);
+
+    /* ---------- petals: one InstancedBufferGeometry, five target poses per petal ---------- */
+    var NP = 110, NS = 5, N = NP + NS;
+    function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+    var rand = rng(20261205);
+    var T = [];
+    for (var k = 0; k < 5; k++) T.push({ p: new Float32Array(N * 4), r: new Float32Array(N * 4) });
+    function put(k, i, x, y, z, s, yaw, tilt, curl, roll) {
+      var o = i * 4, a = T[k];
+      a.p[o] = x; a.p[o + 1] = y; a.p[o + 2] = z; a.p[o + 3] = s;
+      a.r[o] = yaw; a.r[o + 1] = tilt; a.r[o + 2] = curl; a.r[o + 3] = roll;
+    }
+    var GOLD = 2.39996323;
+    var lotusRings = [7, 9, 12, 15, 18, 22, 27];
+    var lotusIdx = []; lotusRings.forEach(function (c, ri) { for (var j = 0; j < c; j++) lotusIdx.push([ri, j, c]); });
+    var instRand = new Float32Array(N * 4);
+    var i, t, yaw;
+
+    for (i = 0; i < NP; i++) {
+      t = i / (NP - 1); yaw = i * GOLD;
+      var r1 = rand(), r2 = rand(), r3 = rand();
+      instRand[i * 4] = r1; instRand[i * 4 + 1] = r2; instRand[i * 4 + 2] = r3; instRand[i * 4 + 3] = t;
+      // 0 · closed bud
+      var rad0 = 0.02 + 0.1 * Math.pow(t, 0.8), tl0 = 0.12 + 0.36 * Math.pow(t, 0.9);
+      put(0, i, Math.cos(yaw) * rad0, -0.02 + 0.05 * (1 - t), Math.sin(yaw) * rad0, 0.5 + 0.45 * Math.pow(t, 0.7), yaw, tl0, -(tl0 * 1.8 + 0.25), 0);
+      // 1 · open rose
+      var rad1 = 0.05 + 0.55 * Math.pow(t, 0.85);
+      put(1, i, Math.cos(yaw) * rad1, 0.1 * (1 - t), Math.sin(yaw) * rad1, 0.5 + 0.95 * Math.pow(t, 0.65), yaw, 0.05 + 0.95 * Math.pow(t, 1.7), -1.0 + 1.7 * Math.pow(t, 1.0), 0);
+      // 2 · vortex: three spiral arms rising and widening
+      var arm = i % 3, ang = t * 4.5 * Math.PI + arm * 2.094 + r1 * 0.3;
+      var rv = 0.5 + 3.6 * Math.pow(t, 0.75) + (r2 - 0.5) * 0.35;
+      var yv = -1.4 + 3.6 * Math.pow(t, 1.1) + (r3 - 0.5) * 0.3;
+      put(2, i, Math.cos(ang) * rv, yv, Math.sin(ang) * rv, 0.45 + 0.4 * r1, ang + Math.PI / 2 + (r2 - 0.5) * 0.4, Math.PI / 2 - 0.35 + (r3 - 0.5) * 0.3, 0.5 + (r1 - 0.5) * 0.5, 0.3 + r2 * 0.9);
+      // 3 · lotus, in rings from the heart outward
+      var L = lotusIdx[i], f = L[0] / 6, ya = L[1] / L[2] * Math.PI * 2 + L[0] * 0.55, rl = 0.08 + 0.35 * f;
+      put(3, i, Math.cos(ya) * rl, -0.1 * f, Math.sin(ya) * rl, 0.95 + 0.75 * f, ya, 0.18 + 1.05 * Math.pow(f, 1.1), -0.35 + 0.95 * f, 0);
+    }
+
+    // 4 · orbit: a glowing core and three tilted rings of petals facing outward
+    var ringTilt = [0, 1.05, -1.05], ringTurn = [0, 1.0, 2.1], ringR = [2.0, 2.5, 3.0];
+    function rotX(v, a) { var c = Math.cos(a), s = Math.sin(a); return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c]; }
+    function rotY(v, a) { var c = Math.cos(a), s = Math.sin(a); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; }
+    for (i = 0; i < NP; i++) {
+      t = i / (NP - 1);
+      if (i < 20) {
+        yaw = i * GOLD; var rc = 0.04 + 0.12 * (i / 19);
+        put(4, i, Math.cos(yaw) * rc, 0, Math.sin(yaw) * rc, 0.34 + 0.12 * (i / 19), yaw, 0.08 + 0.2 * (i / 19), -0.9, 0);
+      } else {
+        var ri = Math.floor((i - 20) / 30), j = (i - 20) % 30, th = j / 30 * Math.PI * 2 + ri * 0.3;
+        var d = rotY(rotX([Math.cos(th), 0, Math.sin(th)], ringTilt[ri]), ringTurn[ri]);
+        var Tg = rotY(rotX([-Math.sin(th), 0, Math.cos(th)], ringTilt[ri]), ringTurn[ri]);
+        var yw = Math.atan2(d[2], d[0]), tl = Math.acos(Math.max(-1, Math.min(1, d[1])));
+        var N3 = [Math.cos(yw) * Math.cos(tl), -Math.sin(tl), Math.sin(yw) * Math.cos(tl)];
+        var tg = [-Math.sin(yw), 0, Math.cos(yw)];
+        var roll = Math.atan2(Tg[0] * N3[0] + Tg[1] * N3[1] + Tg[2] * N3[2], Tg[0] * tg[0] + Tg[1] * tg[1] + Tg[2] * tg[2]);
+        put(4, i, d[0] * ringR[ri], d[1] * ringR[ri], d[2] * ringR[ri], 0.8 + 0.22 * instRand[i * 4], yw, tl, 0.35, roll);
+      }
+    }
+    // sepals: five green guards that wrap the bud, droop as it opens, and fall away
+    for (var sI = 0; sI < NS; sI++) {
+      i = NP + sI; yaw = sI / NS * Math.PI * 2 + 0.3;
+      instRand[i * 4] = rand(); instRand[i * 4 + 1] = rand(); instRand[i * 4 + 2] = rand(); instRand[i * 4 + 3] = 2.0;
+      put(0, i, Math.cos(yaw) * 0.09, -0.05, Math.sin(yaw) * 0.09, 0.8, yaw, 0.3, -0.45, 0);
+      put(1, i, Math.cos(yaw) * 0.32, -0.12, Math.sin(yaw) * 0.32, 0.7, yaw, 2.1, 0.35, 0);
+      for (var kk = 2; kk < 5; kk++) put(kk, i, 0, -1.6, 0, 0, yaw, 2.1, 0.35, 0);
+    }
+
+    // the single petal grid: x is width 0..1, y is length 0..1
+    var SU = 16, SV = 26;
+    var gpos = [], gidx = [];
+    for (var iy = 0; iy <= SV; iy++) for (var ix = 0; ix <= SU; ix++) gpos.push(ix / SU, iy / SV, 0);
+    for (iy = 0; iy < SV; iy++) for (ix = 0; ix < SU; ix++) {
+      var a = iy * (SU + 1) + ix, b = a + 1, c = a + SU + 1, d2 = c + 1;
+      gidx.push(a, c, b, b, c, d2);
+    }
+    var geo = new THREE.InstancedBufferGeometry();
+    geo.setIndex(gidx);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(gpos, 3));
+    for (k = 0; k < 5; k++) {
+      geo.setAttribute('aP' + k, new THREE.InstancedBufferAttribute(T[k].p, 4));
+      geo.setAttribute('aR' + k, new THREE.InstancedBufferAttribute(T[k].r, 4));
+    }
+    geo.setAttribute('aRand', new THREE.InstancedBufferAttribute(instRand, 4));
+    geo.instanceCount = N;
+
+    var petalUniforms = {
+      uTime: { value: 0 }, uStage: { value: 0 }, uWind: { value: 0.3 }, uBurst: { value: 0 },
+      uPointerAmt: { value: 0 }, uPointer: { value: new THREE.Vector3(0, 0, 9) },
+      uPoint: { value: 0 }, uAspect: { value: 1 }, uCup: { value: 1.5 }, uRipple: { value: 0.3 },
+      uBase: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() }, uTip: { value: new THREE.Vector3() },
+      uEdge: { value: new THREE.Vector3(1, 0.8, 0.5) }, uGlow: { value: 0 }, uEdgeAmt: { value: 0.1 }
+    };
+    var petalMat = new THREE.ShaderMaterial({ vertexShader: GLSL.petalVert, fragmentShader: GLSL.petalFrag, uniforms: petalUniforms, side: THREE.DoubleSide });
+    var petals = new THREE.Mesh(geo, petalMat);
+    petals.frustumCulled = false;
+    var flower = new THREE.Group();
+    flower.add(petals);
+    scene.add(flower);
+
+    /* ---------- particles ---------- */
+    function makePoints(count, mode) {
+      var g = new THREE.BufferGeometry();
+      var pos = new Float32Array(count * 3), seed = new Float32Array(count * 4);
+      for (var q = 0; q < count; q++) {
+        pos[q * 3] = rand(); pos[q * 3 + 1] = rand(); pos[q * 3 + 2] = rand();
+        seed[q * 4] = rand(); seed[q * 4 + 1] = rand(); seed[q * 4 + 2] = rand(); seed[q * 4 + 3] = rand();
+      }
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
+      var m = new THREE.ShaderMaterial({
+        vertexShader: GLSL.dustVert, fragmentShader: GLSL.dustFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: { value: 0 }, uSwirlT: { value: 0 }, uPx: { value: dpr }, uRMin: { value: 1.2 }, uRMax: { value: 6 }, uH: { value: 8 },
+          uAlpha: { value: 0.8 }, uMode: { value: mode }, uCoreY: { value: 0.3 }, uCoreR: { value: 0.3 }, uCoreGlow: { value: 0 },
+          uSize: { value: 1 }, uTint: { value: new THREE.Vector3(1, 0.6, 0.8) }
+        }
+      });
+      var pts = new THREE.Points(g, m); pts.frustumCulled = false;
+      return pts;
+    }
+    var dust = makePoints(isMobile ? 1100 : 2600, 0);
+    var pollen = makePoints(isMobile ? 120 : 260, 1);
+    scene.add(dust); flower.add(pollen);
+
+    /* ---------- the six-part timeline, expressed as a table of per-stage looks ---------- */
+    var S = {
+      cup: [1.55, 1.0, 0.55, 0.8, 0.5], aspect: [1.15, 1.0, 0.8, 0.62, 0.95], point: [0, 0, 0.35, 1, 0.5],
+      ripple: [0.3, 1.0, 0.6, 0.5, 0.4], wind: [0.25, 0.7, 1.2, 0.6, 0.9], swirl: [0.3, 0.5, 3.0, 0.7, 1.0],
+      rmax: [3.6, 5.0, 6.5, 6.0, 7.0], camDist: [5.0, 7.6, 11.5, 8.8, 12.2], camY: [0.45, 2.7, 2.2, 3.4, 1.3], lookY: [0.3, 0.1, 0.6, 0.0, 0.0],
+      glow: [0, 0.05, 0.2, 0.15, 1.0], coreR: [0.01, 0.2, 0.7, 0.4, 0.8], coreY: [0.2, 0.4, 0.5, 0.25, 0], coreGlow: [0, 0.5, 0.15, 1.0, 1.2],
+      bloom: [0.5, 0.55, 0.7, 0.6, 1.0], exposure: [1.15, 1.1, 1.0, 1.05, 1.0], edgeAmt: [0.1, 0.15, 0.35, 0.2, 1.0], dust: [0.5, 0.8, 1.0, 0.9, 1.1],
+      bgY: [-0.02, -0.02, 0, -0.02, 0]
+    };
+    function srgb(r, g, b) { var c = new THREE.Color(r, g, b); c.convertSRGBToLinear(); return [c.r, c.g, c.b]; }
+    var PAL = {
+      base: [srgb(.35, .015, .10), srgb(.30, .01, .07), srgb(.45, .05, .25), srgb(.95, .80, .78), srgb(.35, .12, .75)],
+      mid: [srgb(.78, .10, .30), srgb(.80, .08, .26), srgb(.95, .30, .55), srgb(.98, .55, .72), srgb(.75, .30, .95)],
+      tip: [srgb(.95, .35, .52), srgb(.98, .42, .58), srgb(1.0, .62, .78), srgb(.88, .22, .55), srgb(1.0, .55, .85)],
+      bg: [[.10, .02, .07], [.16, .03, .10], [.14, .04, .16], [.20, .06, .14], [.10, .04, .32]],
+      tint: [[1, .45, .7], [1, .5, .75], [1, .55, .85], [1, .7, .85], [.7, .5, 1]]
+    };
+    var stageKeys = [[0, 0], [0.07, 0], [0.27, 1], [0.33, 1], [0.47, 2], [0.53, 2], [0.67, 3], [0.73, 3], [0.85, 4], [1, 4]];
+    function stageOf(p) {
+      for (var q = 1; q < stageKeys.length; q++) {
+        if (p <= stageKeys[q][0]) { var a = stageKeys[q - 1], b = stageKeys[q]; return a[1] + (b[1] - a[1]) * ((p - a[0]) / Math.max(b[0] - a[0], 1e-6)); }
+      }
+      return 4;
+    }
+    var smooth = function (x) { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+    var clamp01 = function (x) { return Math.min(1, Math.max(0, x)); };
+    function param(arr, s) { var i0 = Math.min(3, Math.floor(s)), f = smooth(s - i0); return arr[i0] + (arr[i0 + 1] - arr[i0]) * f; }
+    function vec3p(arr, s, out) { var i0 = Math.min(3, Math.floor(s)), f = smooth(s - i0); for (var q = 0; q < 3; q++) out[q] = arr[i0][q] + (arr[i0 + 1][q] - arr[i0][q]) * f; return out; }
+    var tmp = [0, 0, 0];
+
+    /* ---------- scroll: GSAP scrubs one number, everything else is a function of it ---------- */
+    var state = { p: 0 };
+    var scrubbed = false;
+    if (window.gsap && window.ScrollTrigger) {
+      gsap.registerPlugin(ScrollTrigger);
+      gsap.to(state, { p: 1, ease: 'none', scrollTrigger: { trigger: '#scroller', start: 'top top', end: 'bottom bottom', scrub: reduce ? 0.2 : 1.3 } });
+      scrubbed = true;
+    }
+    function rawP() { var max = document.documentElement.scrollHeight - innerHeight; return max > 0 ? clamp01(scrollY / max) : 0; }
+    function scrollToP(p) { var max = document.documentElement.scrollHeight - innerHeight; window.scrollTo({ top: p * max, behavior: reduce ? 'auto' : 'smooth' }); }
+    window.scrollTo(0, 0);
+
+    /* ---------- interaction: drag to turn, cursor to nudge petals, click to burst ---------- */
+    var raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(), hit = new THREE.Vector3(), camDir = new THREE.Vector3();
+    var mouse = { x: 0, y: 0, sx: 0, sy: 0, last: -10, active: false };
+    var rot = { yaw: 0, pitch: 0, vyaw: 0, vpitch: 0, dragging: false, lastX: 0, lastY: 0, moved: 0, idle: 0 };
+    var pointerAmt = 0;
+    canvas.addEventListener('pointerdown', function (e) {
+      rot.dragging = true; rot.lastX = e.clientX; rot.lastY = e.clientY; rot.moved = 0; canvas.classList.add('drag');
+      try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    window.addEventListener('pointermove', function (e) {
+      mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = -(e.clientY / innerHeight * 2 - 1); mouse.last = performance.now(); mouse.active = true;
+      if (rot.dragging) {
+        var dx = e.clientX - rot.lastX, dy = e.clientY - rot.lastY;
+        rot.lastX = e.clientX; rot.lastY = e.clientY; rot.moved += Math.abs(dx) + Math.abs(dy);
+        rot.vyaw = dx * 0.006; rot.vpitch = dy * 0.0035;
+        rot.yaw += rot.vyaw; rot.pitch = Math.max(-0.55, Math.min(0.55, rot.pitch + rot.vpitch)); rot.idle = 0;
+      }
+    }, { passive: true });
+    function endDrag() {
+      if (!rot.dragging) return;
+      rot.dragging = false; canvas.classList.remove('drag');
+      if (rot.moved < 6) { gsap && gsap.fromTo ? gsap.fromTo(petalUniforms.uBurst, { value: 1 }, { value: 0, duration: 1.6, ease: 'power3.out' }) : (petalUniforms.uBurst.value = 0); }
+    }
+    window.addEventListener('pointerup', endDrag); window.addEventListener('pointercancel', endDrag);
+    document.addEventListener('pointerleave', function () { mouse.active = false; });
+    window.addEventListener('keydown', function (e) {
+      if (document.activeElement !== canvas) return;
+      if (e.key === 'ArrowLeft') rot.vyaw = -0.04; if (e.key === 'ArrowRight') rot.vyaw = 0.04;
+    });
+
+    /* ---------- HUD ---------- */
+    var CAPS = [
+      ['I \u00b7 Happy birthday', 'Today is yours, Donia. May it be soft and full of joy.'],
+      ['II \u00b7 Be yourself', 'Never let anyone\u2019s words dim your light.'],
+      ['III \u00b7 Let it pass', 'People will talk. Let their words drift by like petals in the wind.'],
+      ['IV \u00b7 Be gentle', 'Your peace matters more than anyone\u2019s opinion of you.'],
+      ['V \u00b7 Keep glowing', 'Stay happy. You bloom most beautifully when you are simply you.']
+    ];
+    var dotsEl = $('dots'), dotBtns = [], stagePs = [0.02, 0.27, 0.5, 0.7, 0.86];
+    CAPS.forEach(function (c, q) {
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', c[0]);
+      b.addEventListener('click', function () { scrollToP(stagePs[q]); });
+      dotsEl.appendChild(b); dotBtns.push(b);
+    });
+    var curCap = -1, capTimer = 0, capEl = $('caption');
+    function setCaption(q) {
+      if (q === curCap) return; curCap = q;
+      dotBtns.forEach(function (b, j) { b.classList.toggle('on', j === q); });
+      capEl.classList.add('swap'); clearTimeout(capTimer);
+      capTimer = setTimeout(function () { $('cnum').textContent = CAPS[q][0]; $('cline').textContent = CAPS[q][1]; capEl.classList.remove('swap'); }, 450);
+    }
+    // finale text, split into words and letters so it can bloom in
+    var fmsg = $('fmsg');
+    function span(cls, txt) { var s = document.createElement('span'); s.className = cls; s.textContent = txt; return s; }
+    function addWords(txt, delay0) {
+      txt.split(' ').forEach(function (w, q) { if (!w) return; var s = span('w', w); s.style.transitionDelay = (delay0 + q * 0.16) + 's'; fmsg.appendChild(s); fmsg.appendChild(document.createTextNode(' ')); });
+    }
+    (function buildFinale() {
+      $('fe').style.transitionDelay = '0.2s';
+      addWords('For', 0.7);
+      var nm = document.createElement('span'); nm.className = 'name'; nm.setAttribute('aria-label', 'Donia');
+      'Donia'.split('').forEach(function (ch, q) { var s = span('ch', ch); s.style.transitionDelay = (1.0 + q * 0.18) + 's'; s.setAttribute('aria-hidden', 'true'); nm.appendChild(s); });
+      fmsg.appendChild(nm);
+      fmsg.appendChild(document.createTextNode(' '));
+      var rest = fmsg.lastChild; rest.textContent = '';
+      var comma = span('w', ','); comma.style.transitionDelay = '1.9s'; fmsg.insertBefore(comma, rest);
+      fmsg.appendChild(document.createTextNode(' '));
+      addWords('a flower that blooms just for you.', 2.1);
+    })();
+    $('again').addEventListener('click', function () { scrollToP(0); });
+
+    /* ---------- loader & resize ---------- */
+    function setLoad(pct, msg) { $('lbar').style.width = pct + '%'; if (msg) $('lstatus').textContent = msg; }
+    function resize() {
+      W = innerWidth; H = innerHeight;
+      renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
+      composer.setPixelRatio(dpr); composer.setSize(W, H);
+      camera.aspect = W / H; camera.updateProjectionMatrix();
+      bgMat.uniforms.uAspect.value = W / H;
+      dust.material.uniforms.uPx.value = dpr; pollen.material.uniforms.uPx.value = dpr;
+    }
+    window.addEventListener('resize', resize);
+
+    /* ---------- frame ---------- */
+    var clock = new THREE.Clock(), time = 0, swirlT = 0, frames = 0, fpsT = 0, lowCount = 0, started = false;
+    var camPos = new THREE.Vector3(0, 0.4, 3.7), camLook = new THREE.Vector3(0, 0.3, 0);
+    var base = [0, 0, 0], mid = [0, 0, 0], tip = [0, 0, 0];
+
+    function frame() {
+      requestAnimationFrame(frame);
+      var dt = Math.min(clock.getDelta(), 0.05);
+      time += dt;
+      var p = scrubbed ? state.p : rawP();
+      var s = stageOf(p);
+      var fin = smooth((p - 0.86) / 0.11);
+      var u = petalUniforms;
+
+      u.uTime.value = time; u.uStage.value = s;
+      u.uCup.value = param(S.cup, s); u.uAspect.value = param(S.aspect, s); u.uPoint.value = param(S.point, s);
+      u.uRipple.value = param(S.ripple, s);
+      u.uWind.value = param(S.wind, s) * (reduce ? 0.3 : 1);
+      u.uGlow.value = param(S.glow, s); u.uEdgeAmt.value = param(S.edgeAmt, s);
+      vec3p(PAL.base, s, base); u.uBase.value.set(base[0], base[1], base[2]);
+      vec3p(PAL.mid, s, mid); u.uMid.value.set(mid[0], mid[1], mid[2]);
+      vec3p(PAL.tip, s, tip); u.uTip.value.set(tip[0], tip[1], tip[2]);
+
+      var swirl = param(S.swirl, s); swirlT += dt * swirl;
+      var du = dust.material.uniforms, pu = pollen.material.uniforms;
+      du.uTime.value = time; du.uSwirlT.value = swirlT; du.uRMin.value = 0.9; du.uRMax.value = param(S.rmax, s);
+      du.uH.value = 5 + param(S.rmax, s) * 0.5; du.uAlpha.value = param(S.dust, s) * (0.8 + 0.4 * fin);
+      vec3p(PAL.tint, s, tmp); du.uTint.value.set(tmp[0], tmp[1], tmp[2]);
+      pu.uTime.value = time; pu.uCoreY.value = param(S.coreY, s); pu.uCoreR.value = param(S.coreR, s); pu.uCoreGlow.value = param(S.coreGlow, s);
+
+      vec3p(PAL.bg, s, tmp); bgMat.uniforms.uGlowCol.value.set(tmp[0] * (1 + fin * 0.5), tmp[1] * (1 + fin * 0.4), tmp[2] * (1 + fin * 0.3));
+      bgMat.uniforms.uTime.value = time; bgMat.uniforms.uGlowY.value = param(S.bgY, s) + fin * 0.14;
+      bloom.strength = param(S.bloom, s) * (isMobile ? 0.9 : 1);
+      finalPass.uniforms.uTime.value = time; finalPass.uniforms.uExposure.value = param(S.exposure, s);
+
+      // pointer to petal space
+      var now = performance.now();
+      var idle = (now - mouse.last) > 2200 && !rot.dragging;
+      mouse.sx += (mouse.x - mouse.sx) * 0.08; mouse.sy += (mouse.y - mouse.sy) * 0.08;
+      pointerAmt += ((mouse.active && !idle ? 1 : 0) - pointerAmt) * 0.06;
+      u.uPointerAmt.value = pointerAmt;
+      ndc.set(mouse.x, mouse.y); raycaster.setFromCamera(ndc, camera);
+      camera.getWorldDirection(camDir); plane.setFromNormalAndCoplanarPoint(camDir, flower.position);
+      if (raycaster.ray.intersectPlane(plane, hit)) { petals.worldToLocal(hit); u.uPointer.value.lerp(hit, 0.25); }
+
+      // turning: inertia, then a gentle return of the pitch
+      if (!rot.dragging) { rot.yaw += rot.vyaw; rot.vyaw *= 0.94; rot.vpitch *= 0.9; rot.idle += dt; if (rot.idle > 2.5) rot.pitch *= 0.985; }
+      var autoYaw = reduce ? 0 : time * 0.06;
+      flower.rotation.y = rot.yaw + autoYaw + fin * 0.0;
+      flower.rotation.x = rot.pitch;
+      flower.position.y = Math.sin(time * 0.8) * 0.06 * (1 - smooth(s)) + 2.1 * fin;
+      // keep the particles in their own frame, only the petals turn
+
+      // camera: dolly along the story, nudged by the cursor
+      var dist = param(S.camDist, s) * (1 + fin * 0.1);
+      var asp = W / H; if (asp < 1) dist *= Math.pow(1 / asp, 0.72);
+      var cy = param(S.camY, s) - fin * 0.5, ly = param(S.lookY, s);
+      var az = Math.sin(time * 0.11) * 0.16 + p * 0.5 + mouse.sx * 0.12;
+      camPos.set(Math.sin(az) * dist, cy + mouse.sy * 0.25, Math.cos(az) * dist);
+      camera.position.lerp(camPos, 0.12);
+      camLook.set(0, ly + flower.position.y * 0.55, 0);
+      camera.lookAt(camLook);
+      camera.fov = isMobile && asp < 1 ? 42 : 38; camera.updateProjectionMatrix();
+
+      // HUD
+      var q = Math.min(4, Math.round(s + (s % 1 > 0.5 ? 0 : 0)));
+      var capIdx = s < 0.5 ? 0 : s < 1.5 ? 1 : s < 2.5 ? 2 : s < 3.5 ? 3 : 4;
+      setCaption(capIdx);
+      $('pct').textContent = ('0' + Math.round(p * 99)).slice(-2);
+      $('hint').classList.toggle('gone', p > 0.02);
+      $('intro').classList.toggle('gone', p > 0.025);
+      var finOn = p > 0.9;
+      $('finale').classList.toggle('show', finOn);
+      document.body.classList.toggle('finale-on', p > 0.88);
+
+      composer.render(dt);
+
+      // adaptive resolution
+      if (started) {
+        frames++; fpsT += dt;
+        if (fpsT > 2) {
+          var fps = frames / fpsT; frames = 0; fpsT = 0;
+          if (fps < 38 && dpr > 1) { lowCount++; if (lowCount >= 2) { dpr = Math.max(1, dpr - 0.25); resize(); lowCount = 0; } } else lowCount = 0;
+        }
+      }
+    }
+
+    /* ---------- boot: compile, warm up, wait for fonts, then reveal ---------- */
+    setLoad(20, 'Growing petals');
+    var fontsReady = (document.fonts && document.fonts.ready) ? Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 2500); })]) : Promise.resolve();
+    requestAnimationFrame(function () {
+      setLoad(55, 'Compiling shaders');
+      try { renderer.compile(scene, camera); } catch (e) { console.error(e); }
+      var warm = 0;
+      (function warmUp() {
+        composer.render(0.016);
+        if (++warm < 4) { requestAnimationFrame(warmUp); return; }
+        setLoad(85, 'Lighting the dark');
+        var minWait = new Promise(function (r) { setTimeout(r, 1300); });
+        Promise.all([fontsReady, minWait]).then(function () {
+          setLoad(100, 'Ready');
+          setTimeout(function () {
+            $('loader').classList.add('done'); document.body.classList.add('ready'); started = true;
+            window.__bloom = { state: state, renderer: renderer, uniforms: petalUniforms };
+          }, 350);
+        });
+      })();
+    });
+    clock.start(); frame();
+
+    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); fallback('context lost'); });
+  }
+})();
+</script>
+
+
+<!-- ===== Envelope + Arabic letter (opens when she touches the final flower) ===== -->
+<style>
+body.gs-open { overflow: hidden; }
+#gHint { position: fixed; z-index: 11; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 11vh); text-align: center; pointer-events: none; font-family: var(--font-display); font-style: italic; font-size: clamp(1.05rem, 3.2vw, 1.4rem); color: var(--gold); opacity: 0; transition: opacity 1.4s ease; text-shadow: 0 0 18px rgba(255,170,210,.5); }
+body.finale-on:not(.gs-open) #gHint { opacity: .95; transition-delay: 3.4s; }
+
+#gs { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 34px; background: radial-gradient(ellipse at 50% 45%, rgba(70,22,56,.55), rgba(5,3,11,.86)); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity .8s ease; }
+#gs.on { display: flex; } #gs.show { opacity: 1; }
+#gsClose { all: unset; cursor: pointer; position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); right: max(16px, env(safe-area-inset-right, 0px)); width: 36px; height: 36px; display: grid; place-items: center; font-size: 1.6rem; color: var(--muted); }
+#gsClose:hover, #gsClose:focus-visible { color: var(--gold); }
+#gsStage { perspective: 1000px; touch-action: none; cursor: grab; padding: 30px; transform: translateY(-70px) scale(.45); opacity: 0; transition: transform 1.3s cubic-bezier(.2,.8,.2,1), opacity 1s ease; }
+#gs.show #gsStage { transform: none; opacity: 1; }
+#gsStage.drag { cursor: grabbing; }
+#gsEnv { --w: min(76vw, 340px); position: relative; width: var(--w); height: calc(var(--w) * .68); transform-style: preserve-3d; will-change: transform; filter: drop-shadow(0 24px 40px rgba(236,106,156,.28)); }
+#gsEnv > * { position: absolute; }
+.eInner { inset: 0; background: #d98aa9; border-radius: 6px; transform: translateZ(-3px); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.eBack { inset: 0; background: linear-gradient(160deg, #f4bdd2, #e59ab8); border-radius: 6px; transform: rotateY(180deg) translateZ(3px); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.eBack::after { content: "\273F"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 3rem; color: rgba(255,255,255,.55); }
+.eLetter { left: 5%; right: 5%; top: 9%; height: 88%; background: repeating-linear-gradient(180deg, transparent 0 14px, rgba(196,79,127,.14) 14px 15px), #fff8fb; border-radius: 3px; transform: translateZ(-1px); transition: transform 1.2s cubic-bezier(.2,.7,.2,1) .85s; backface-visibility: visible; }
+.eFront { inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.3) 0%, rgba(255,255,255,0) 38%), linear-gradient(245deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 38%), linear-gradient(0deg, rgba(176,66,108,.28), rgba(176,66,108,0) 45%), #f3b6cc; border-radius: 6px; clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%); transform: translateZ(3px); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.eFlap { inset: 0; background: linear-gradient(#f6c6d8, #e99cba); clip-path: polygon(0 0, 100% 0, 50% 58%); transform-origin: 50% 0; transform: translateZ(4px); transition: transform .95s cubic-bezier(.5,0,.2,1); }
+.eSeal { left: 50%; top: 58%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe0b4, #e0799f 70%); color: #7a2c4d; display: grid; place-items: center; font-size: 1.15rem; transform: translateZ(6px); box-shadow: 0 2px 8px rgba(0,0,0,.25); transition: opacity .35s ease; }
+#gsEnv.open .eFlap { transform: translateZ(4px) rotateX(180deg); }
+#gsEnv.open .eLetter { transform: translateZ(-1px) translateY(-64%); }
+#gsEnv.open .eSeal { opacity: 0; }
+#gsTip { margin: 0; font-family: var(--font-display); font-style: italic; font-size: clamp(1.05rem, 3.2vw, 1.35rem); color: var(--ink); opacity: 0; transition: opacity 1s ease 1.2s; text-align: center; padding: 0 16px; }
+#gs.show #gsTip { opacity: .85; }
+
+#lt { position: fixed; inset: 0; z-index: 35; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(5,3,11,.62); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); opacity: 0; transition: opacity .7s ease; }
+#lt.on { display: flex; } #lt.show { opacity: 1; }
+#ltPaper { position: relative; width: min(520px, 100%); max-height: 86vh; overflow: auto; box-sizing: border-box; background: linear-gradient(#fffafc, #ffeef4); color: #5b2a42; border-radius: 10px; padding: 40px 30px 30px; box-shadow: 0 20px 80px rgba(236,106,156,.4); transform: translateY(26px) scale(.96); transition: transform .9s cubic-bezier(.2,.7,.2,1); font-family: "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif; font-size: 1.28rem; line-height: 2; text-align: right; }
+#lt.show #ltPaper { transform: none; }
+#ltClose { all: unset; cursor: pointer; position: absolute; top: 8px; left: 12px; width: 34px; height: 34px; display: grid; place-items: center; font-size: 1.5rem; color: #b07a92; }
+#ltClose:hover, #ltClose:focus-visible { color: #c44f7f; }
+#ltBody .to { font-family: "Aref Ruqaa", "Amiri", serif; font-size: 1.9rem; color: #c44f7f; margin-bottom: 8px; }
+#ltBody p { margin: 0 0 .55em; }
+#ltBody .sign { margin-top: 18px; font-family: "Aref Ruqaa", "Amiri", serif; font-size: 1.6rem; color: #c44f7f; }
+#ltBody .date { font-size: 1rem; color: #9a6a80; margin-top: 2px; }
+#ltBody .l { opacity: 0; transform: translateY(10px); transition: opacity 1.1s ease, transform 1.1s ease; }
+#lt.show #ltBody .l { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { #gs, #gsStage, #lt, #ltPaper, #ltBody .l, .eFlap, .eLetter { transition-duration: .01s !important; transition-delay: 0s !important; } }
+</style>
+
+<div id="gHint">Touch the flower — something is waiting for you</div>
+
+<div id="gs" aria-hidden="true">
+  <button id="gsClose" type="button" aria-label="Close">&times;</button>
+  <div id="gsStage"><div id="gsEnv">
+    <div class="eInner"></div><div class="eBack"></div><div class="eLetter"></div>
+    <div class="eFront"></div><div class="eFlap"></div><div class="eSeal">&#10047;</div>
+  </div></div>
+  <p id="gsTip">Move it around, then touch it</p>
+</div>
+
+<div id="lt" role="dialog" aria-modal="true" aria-label="Letter">
+  <div id="ltPaper" dir="rtl" lang="ar"><button id="ltClose" type="button" aria-label="Close">&times;</button><div id="ltBody"></div></div>
+</div>
+
+<script>
+(function () {
+  /* ======== EDIT YOUR LETTER HERE (Arabic) ======== */
+  var LETTER = {
+    to: 'إلى دنيا ✿',
+    paras: [
+      'كل سنة وإنتي طيبة يا دنيا. النهارده احلي يوم اليوم اللي انتي نورتي فيه الدنيا،.',
+      'عايزة أقولك كلمتين من قلبي: متسمحيش لكلام حد ياثر فيكي أو يقلل من قيمتك. الناس هتتكلم بس طنشيهم، بس إنتي أدرى بنفسك منهم كلهم.',
+      'اختاري راحة بالك وسلامك واشتري دماغك، واضحكي كتير لان ضحكتك حلوه اوي يروحي .',
+      'أتمنالك كل خير ليكي يقلبي ، وكل اللي بتحلمي بيه يتحقق ينور عيني.',
+      'كل سنة وإنتي طيبه يا مزه يااحلي دنيا ✿'
+    ],
+    sign: 'from menna ',
+    date: '٦ ديسمبر ٢٠٢٦'
+  };
+  /* ================================================= */
+
+  var $ = function (id) { return document.getElementById(id); };
+  var canvas = $('gl'), gs = $('gs'), stage = $('gsStage'), env = $('gsEnv'), lt = $('lt'), tip = $('gsTip');
+  var opened = false, sceneOn = false, raf = 0, t0 = 0;
+  var yaw = 0, vyaw = 0, pitch = 0, hoverX = 0, hoverY = 0, px = 0.5, py = 0.5, usingMouse = false;
+  var drag = false, moved = 0, lastX = 0, lastY = 0, lastMove = 0, downX = 0, downY = 0;
+
+  // build the letter once
+  (function () {
+    var body = $('ltBody'), i = 0;
+    function add(cls, txt) { var d = document.createElement(cls === 'p' ? 'p' : 'div'); d.className = 'l' + (cls === 'p' ? '' : ' ' + cls); d.textContent = txt; d.style.transitionDelay = (0.5 + i * 0.35) + 's'; i++; body.appendChild(d); }
+    add('to', LETTER.to);
+    LETTER.paras.forEach(function (t) { add('p', t); });
+    add('sign', LETTER.sign); add('date', LETTER.date);
+  })();
+
+  /* ---- 1. touching the final flower ---- */
+  canvas.addEventListener('pointerdown', function (e) { downX = e.clientX; downY = e.clientY; });
+  canvas.addEventListener('click', function (e) {
+    if (sceneOn || !document.body.classList.contains('finale-on')) return;
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+    if (e.clientY > innerHeight * 0.72) return;
+    openScene();
+  });
+
+  function openScene() {
+    sceneOn = true; opened = false; env.classList.remove('open');
+    yaw = -25; vyaw = 0; pitch = 10; lastMove = performance.now();
+    tip.textContent = 'Move it around, then touch it';
+    document.body.classList.add('gs-open');
+    gs.classList.add('on'); gs.setAttribute('aria-hidden', 'false');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { gs.classList.add('show'); }); });
+    t0 = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+  }
+  function closeScene() {
+    gs.classList.remove('show'); closeLetter(true);
+    setTimeout(function () {
+      if (gs.classList.contains('show')) return;
+      gs.classList.remove('on'); gs.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('gs-open'); sceneOn = false; cancelAnimationFrame(raf);
+    }, 850);
+  }
+  $('gsClose').addEventListener('click', closeScene);
+
+  /* ---- 2. moving the envelope with the mouse / finger ---- */
+  window.addEventListener('pointermove', function (e) {
+    if (!sceneOn) return;
+    usingMouse = e.pointerType === 'mouse';
+    px = e.clientX / innerWidth; py = e.clientY / innerHeight;
+    if (!drag) return;
+    var dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
+    moved += Math.abs(dx) + Math.abs(dy);
+    yaw += dx * 0.5; vyaw = dx * 0.5;
+    pitch = Math.max(-45, Math.min(45, pitch - dy * 0.35));
+    lastMove = performance.now();
+  });
+  stage.addEventListener('pointerdown', function (e) {
+    drag = true; moved = 0; lastX = e.clientX; lastY = e.clientY; vyaw = 0; lastMove = performance.now();
+    stage.classList.add('drag'); try { stage.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  function endDrag() {
+    if (!drag) return; drag = false; stage.classList.remove('drag');
+    lastMove = performance.now();
+    if (moved < 7) pressEnvelope();
+  }
+  window.addEventListener('pointerup', endDrag); window.addEventListener('pointercancel', endDrag);
+
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    var t = (now - t0) / 1000, idle = now - lastMove > 1300;
+    if (!drag) {
+      yaw += vyaw; vyaw *= 0.93;
+      if (idle) { yaw += (Math.round(yaw / 360) * 360 - yaw) * 0.04; pitch *= 0.96; }
+    }
+    var tx = usingMouse ? (px - 0.5) * 2 * 16 : 0, ty = usingMouse ? -(py - 0.5) * 2 * 11 : 0;
+    hoverX += (tx - hoverX) * 0.08; hoverY += (ty - hoverY) * 0.08;
+    var sway = Math.sin(t * 1.1) * 3, bob = Math.sin(t * 1.4) * 6;
+    env.style.transform = 'translateY(' + bob + 'px) rotateX(' + (pitch + hoverY) + 'deg) rotateY(' + (yaw + hoverX + sway) + 'deg)';
+  }
+
+  /* ---- 3. open the envelope, then the letter ---- */
+  function pressEnvelope() {
+    if (!opened) {
+      opened = true; lastMove = 0; vyaw = 0; env.classList.add('open');
+      tip.style.opacity = 0;
+      setTimeout(showLetter, 2400);
+    } else showLetter();
+  }
+  function showLetter() {
+    if (!sceneOn) return;
+    lt.classList.add('on');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { lt.classList.add('show'); }); });
+  }
+  function closeLetter(fast) {
+    lt.classList.remove('show');
+    setTimeout(function () { if (!lt.classList.contains('show')) lt.classList.remove('on'); }, fast ? 50 : 750);
+    if (!fast && opened) { tip.textContent = 'Touch the letter to read it again'; tip.style.opacity = 0.85; }
+  }
+  $('ltClose').addEventListener('click', function () { closeLetter(false); });
+  lt.addEventListener('click', function (e) { if (e.target === lt) closeLetter(false); });
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (lt.classList.contains('show')) closeLetter(false); else if (sceneOn) closeScene();
+  });
+})();
+</script>
+
+<script>
+/* Soft ambient music, generated live with Web Audio (no audio file needed). Starts on the first tap/click/key. */
+(function () {
+  var btn = document.getElementById('sound');
+  var ctx, master, echoIn, timer1, timer2, playing = false, userOff = false, step = 0;
+  var chords = [
+    [130.81, 196.00, 246.94, 329.63],  // Cmaj7
+    [110.00, 164.81, 261.63, 329.63],  // Am
+    [87.31, 174.61, 261.63, 329.63],   // Fmaj7
+    [98.00, 146.83, 246.94, 293.66]    // G
+  ];
+  var bells = [523.25, 587.33, 659.25, 783.99, 880.00, 987.77];
+  function build() {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = 0;
+    var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600;
+    master.connect(lp); lp.connect(ctx.destination);
+    echoIn = ctx.createGain(); echoIn.gain.value = 0.5;
+    var d = ctx.createDelay(1.5); d.delayTime.value = 0.55;
+    var fb = ctx.createGain(); fb.gain.value = 0.45;
+    var dl = ctx.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 1200;
+    lp.connect(echoIn); echoIn.connect(d); d.connect(dl); dl.connect(fb); fb.connect(d); dl.connect(ctx.destination);
+    return true;
+  }
+  function tone(freq, t, attack, hold, rel, vol, detune) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = freq; if (detune) o.detune.value = detune;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.setValueAtTime(vol, t + attack + hold);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + hold + rel);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + attack + hold + rel + 0.1);
+  }
+  function chord() {
+    if (!playing) return;
+    var t = ctx.currentTime + 0.05, c = chords[step % chords.length]; step++;
+    c.forEach(function (f, i) { tone(f, t, 2.4, 2.2, 3.4, 0.05, i * 3 - 4); });
+  }
+  function bell() {
+    if (!playing || Math.random() < 0.3) return;
+    var f = bells[Math.floor(Math.random() * bells.length)];
+    tone(f, ctx.currentTime + 0.05, 0.03, 0.05, 2.6, 0.035, 0);
+  }
+  function start() {
+    if (!ctx && !build()) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    playing = true; master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 3);
+    chord(); clearInterval(timer1); clearInterval(timer2);
+    timer1 = setInterval(chord, 7000); timer2 = setInterval(bell, 1900);
+    btn.textContent = 'Music on'; btn.classList.add('on');
+  }
+  function stop() {
+    playing = false;
+    if (ctx) { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.2); }
+    clearInterval(timer1); clearInterval(timer2);
+    btn.textContent = 'Music off'; btn.classList.remove('on');
+  }
+  btn.addEventListener('click', function (e) { e.stopPropagation(); if (playing) { userOff = true; stop(); } else { userOff = false; start(); } });
+  function firstGesture(e) {
+    if (e.target === btn || (e.target.closest && e.target.closest('#sound'))) return;
+    if (!playing && !userOff) start();
+    ['pointerdown', 'touchend', 'keydown'].forEach(function (n) { window.removeEventListener(n, firstGesture, true); });
+  }
+  ['pointerdown', 'touchend', 'keydown'].forEach(function (n) { window.addEventListener(n, firstGesture, true); });
+  document.addEventListener('visibilitychange', function () { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (playing) ctx.resume(); });
+})();
+</script>
+
+</body></html>
